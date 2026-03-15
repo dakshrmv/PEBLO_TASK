@@ -1,0 +1,29 @@
+[
+  {
+    "id": "Q_A1B2C3D4",
+    "question": "How many sides does a triangle have?",
+    "type": "MCQ",
+    "options": ["2", "3", "4", "5"],
+    "answer": "3",
+    "difficulty": "easy",
+    "source_chunk_id": "SRC_3A1B2C4D_CH_01"
+  },
+  {
+    "id": "Q_E5F6G7H8",
+    "question": "A square has four equal sides.",
+    "type": "True / False",
+    "options": [],
+    "answer": "True",
+    "difficulty": "easy",
+    "source_chunk_id": "SRC_3A1B2C4D_CH_01"
+  },
+  {
+    "id": "Q_I9J0K1L2",
+    "question": "A circle has ____ corners.",
+    "type": "Fill in the blank",
+    "options": [],
+    "answer": "0",
+    "difficulty": "medium",
+    "source_chunk_id": "SRC_3A1B2C4D_CH_01"
+  }
+]
