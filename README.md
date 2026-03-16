@@ -1,6 +1,6 @@
 # Peblo Quiz Engine
 
-**Author:** Tanisha Goel
+**Author:** Daksh Sharma
 
 An AI-powered adaptive quiz engine that ingests educational PDF content, generates intelligent quiz questions using Google Gemini LLM, and provides real-time adaptive difficulty based on student performance.
 
@@ -66,8 +66,8 @@ Student answers --> Correctness check --> Adaptive difficulty adjustment
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/tanishagoel0/Peblo_Task.git
-cd Peblo_Task
+git clone https://github.com/dakshrmv/PEBLO_TASK.git
+cd PEBLO_TASK
 ```
 
 ### 2. Create a virtual environment
@@ -216,4 +216,4 @@ This allows quizzes to automatically calibrate to each student's skill level.
 
 ---
 
-*Built by Tanisha Goel*
+*Built by Daksh Sharma*
