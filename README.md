@@ -2,7 +2,7 @@
 
 **Author:** Daksh Sharma
 
-An AI-powered adaptive quiz engine that ingests educational PDF content, generates intelligent quiz questions using Google Gemini LLM, and provides real-time adaptive difficulty based on student performance.
+An AI-powered adaptive quiz engine that ingests educational PDF content, generates quiz questions using Google Gemini, and provides real-time adaptive difficulty based on student performance.
 
 ---
 
@@ -11,9 +11,9 @@ An AI-powered adaptive quiz engine that ingests educational PDF content, generat
 - **PDF Content Ingestion** - Upload educational PDFs; the engine automatically extracts text and splits it into structured chunks stored in SQLite.
 - **AI Quiz Generation** - Generates MCQ, True/False, and Fill-in-the-blank questions from ingested content using Google Gemini 2.0 Flash.
 - **Adaptive Difficulty** - Tracks each student's performance per topic and dynamically adjusts question difficulty (easy / medium / hard).
-- **Beautiful Web UI** - A modern, dark-themed single-page interface to walk through the full workflow: upload, generate, quiz, and results.
+- **Web UI** - A modern single-page interface to upload documents, generate quizzes, and view results.
 - **RESTful API** - Clean FastAPI endpoints with automatic Swagger documentation.
-- **Resilient AI Fallback** - If the Gemini API is unavailable, the system gracefully falls back to structured mock questions to ensure uninterrupted functionality.
+- **AI Fallback** - If the Gemini API is unresponsive, the system gracefully falls back to mock questions so the app doesn't break during demonstrations.
 
 ---
 
@@ -29,7 +29,7 @@ peblo_quiz_engine/
 │   ├── ingestion.py     # PDF text extraction + chunking logic
 │   ├── generation.py    # Gemini LLM quiz generation
 │   └── scoring.py       # Answer evaluation + adaptive difficulty engine
-├── index.html           # Premium web UI (dark theme, glassmorphism)
+├── index.html           # Web UI frontend
 ├── sample_outputs/      # Example JSON API responses
 ├── requirements.txt     # Python dependencies
 ├── .env.example         # Environment variable template
