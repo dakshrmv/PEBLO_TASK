@@ -1,6 +1,8 @@
 import uuid
 import logging
+from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from typing import List
@@ -36,9 +38,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-@app.get("/")
-def read_root():
-    return {"message": "Welcome to the Peblo Quiz Engine API"}
+# --- Serve the frontend UI ---
+_UI_PATH = Path(__file__).parent / "index.html"
+
+@app.get("/", include_in_schema=False)
+def serve_ui():
+    return FileResponse(_UI_PATH, media_type="text/html")
 
 @app.post("/ingest", response_model=schemas.IngestResponse)
 async def ingest_document(

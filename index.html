@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peblo - AI Quiz Engine</title>
+    <meta name="description" content="AI-powered adaptive quiz engine. Ingest PDFs, generate questions via Gemini LLM, and track student performance with adaptive difficulty.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-secondary: #111827;
+            --bg-card: rgba(17, 24, 39, 0.7);
+            --bg-card-hover: rgba(30, 41, 59, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-shine: rgba(255, 255, 255, 0.04);
+            --accent-start: #6366f1;
+            --accent-end: #a855f7;
+            --accent-glow: rgba(99, 102, 241, 0.25);
+            --green: #22c55e;
+            --green-glow: rgba(34, 197, 94, 0.2);
+            --red: #ef4444;
+            --red-glow: rgba(239, 68, 68, 0.2);
+            --amber: #f59e0b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --radius: 16px;
+            --radius-sm: 10px;
+            --transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background orbs */
+        .bg-orbs {
+            position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+        }
+        .bg-orbs .orb {
+            position: absolute; border-radius: 50%; filter: blur(100px); opacity: 0.3;
+        }
+        .bg-orbs .orb:nth-child(1) {
+            width: 500px; height: 500px; top: -120px; left: -100px;
+            background: radial-gradient(circle, #6366f1, transparent 70%);
+            animation: float-orb 18s ease-in-out infinite;
+        }
+        .bg-orbs .orb:nth-child(2) {
+            width: 400px; height: 400px; bottom: -80px; right: -80px;
+            background: radial-gradient(circle, #a855f7, transparent 70%);
+            animation: float-orb 22s ease-in-out infinite reverse;
+        }
+        .bg-orbs .orb:nth-child(3) {
+            width: 300px; height: 300px; top: 40%; left: 50%;
+            background: radial-gradient(circle, #3b82f6, transparent 70%);
+            animation: float-orb 15s ease-in-out infinite 3s;
+        }
+        @keyframes float-orb {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            33% { transform: translate(40px, -30px) scale(1.1); }
+            66% { transform: translate(-20px, 20px) scale(0.95); }
+        }
+
+        /* Layout */
+        .app-wrapper {
+            position: relative; z-index: 1;
+            max-width: 960px; margin: 0 auto; padding: 40px 24px 80px;
+        }
+
+        /* Header */
+        .hero {
+            text-align: center; padding: 48px 0 40px;
+        }
+        .hero-badge {
+            display: inline-flex; align-items: center; gap: 8px;
+            background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(168,85,247,0.15));
+            border: 1px solid rgba(99,102,241,0.25);
+            border-radius: 100px; padding: 6px 18px; font-size: 0.78rem;
+            color: var(--accent-start); font-weight: 600; letter-spacing: 0.5px;
+            text-transform: uppercase; margin-bottom: 20px;
+        }
+        .hero-badge .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse-dot 2s infinite; }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.4); }
+        }
+        .hero h1 {
+            font-size: clamp(2.2rem, 5vw, 3.4rem); font-weight: 800;
+            background: linear-gradient(135deg, #f1f5f9 30%, #a855f7 70%, #6366f1);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text; line-height: 1.15; margin-bottom: 14px;
+        }
+        .hero p {
+            color: var(--text-secondary); font-size: 1.1rem; max-width: 560px; margin: 0 auto; line-height: 1.6;
+        }
+
+        /* Stepper Nav */
+        .stepper {
+            display: flex; justify-content: center; gap: 8px;
+            margin-bottom: 36px; flex-wrap: wrap;
+        }
+        .stepper-btn {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 22px; border: 1px solid var(--glass-border);
+            border-radius: 100px; background: var(--bg-card);
+            color: var(--text-muted); cursor: pointer; font-size: 0.88rem;
+            font-family: 'Inter', sans-serif; font-weight: 500;
+            transition: var(--transition); backdrop-filter: blur(12px);
+        }
+        .stepper-btn:hover { background: var(--bg-card-hover); color: var(--text-secondary); }
+        .stepper-btn.active {
+            border-color: var(--accent-start); color: var(--text-primary);
+            background: linear-gradient(135deg, rgba(99,102,241,0.12), rgba(168,85,247,0.08));
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+        .stepper-btn.done {
+            border-color: rgba(34,197,94,0.3); color: var(--green);
+        }
+        .stepper-num {
+            width: 26px; height: 26px; border-radius: 50%;
+            display: grid; place-items: center; font-weight: 700; font-size: 0.8rem;
+            background: rgba(255,255,255,0.06); transition: var(--transition);
+        }
+        .stepper-btn.active .stepper-num {
+            background: linear-gradient(135deg, var(--accent-start), var(--accent-end)); color: #fff;
+        }
+        .stepper-btn.done .stepper-num { background: var(--green); color: #fff; }
+
+        /* Panels */
+        .panel {
+            display: none; animation: panel-in 0.4s ease;
+        }
+        .panel.visible { display: block; }
+        @keyframes panel-in {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Glass Card */
+        .glass-card {
+            background: var(--bg-card);
+            border: 1px solid var(--glass-border);
+            border-radius: var(--radius);
+            padding: 32px;
+            backdrop-filter: blur(20px);
+            position: relative; overflow: hidden;
+        }
+        .glass-card::before {
+            content: ''; position: absolute; inset: 0;
+            background: linear-gradient(135deg, var(--glass-shine) 0%, transparent 60%);
+            pointer-events: none;
+        }
+        .glass-card h2 {
+            font-size: 1.4rem; font-weight: 700; margin-bottom: 6px;
+        }
+        .glass-card .subtitle {
+            color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 28px; line-height: 1.5;
+        }
+
+        /* Form Elements */
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .form-group { margin-bottom: 18px; }
+        .form-group label {
+            display: block; margin-bottom: 7px; font-size: 0.85rem;
+            font-weight: 500; color: var(--text-secondary);
+        }
+        .form-input {
+            width: 100%; padding: 12px 16px; border-radius: var(--radius-sm);
+            border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04);
+            color: var(--text-primary); font-size: 0.95rem; font-family: 'Inter', sans-serif;
+            transition: var(--transition); outline: none;
+        }
+        .form-input:focus {
+            border-color: var(--accent-start);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        .form-input::placeholder { color: var(--text-muted); }
+
+        /* File Dropzone */
+        .dropzone {
+            border: 2px dashed rgba(255,255,255,0.1); border-radius: var(--radius-sm);
+            padding: 36px; text-align: center; cursor: pointer;
+            transition: var(--transition); position: relative;
+        }
+        .dropzone:hover, .dropzone.dragover {
+            border-color: var(--accent-start); background: rgba(99,102,241,0.05);
+        }
+        .dropzone-icon {
+            font-size: 2.4rem; margin-bottom: 10px; opacity: 0.6;
+        }
+        .dropzone-text { color: var(--text-secondary); font-size: 0.9rem; }
+        .dropzone-text strong { color: var(--accent-start); }
+        .dropzone input[type="file"] {
+            position: absolute; inset: 0; opacity: 0; cursor: pointer;
+        }
+        .file-name {
+            margin-top: 10px; font-size: 0.85rem; color: var(--green);
+            font-weight: 500; display: none;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+            padding: 14px 28px; border: none; border-radius: var(--radius-sm);
+            font-family: 'Inter', sans-serif; font-size: 0.95rem; font-weight: 600;
+            cursor: pointer; transition: var(--transition); width: 100%;
+            position: relative; overflow: hidden;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+            color: #fff; box-shadow: 0 4px 24px var(--accent-glow);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 32px rgba(99,102,241,0.35);
+        }
+        .btn-primary:active { transform: translateY(0); }
+        .btn:disabled {
+            opacity: 0.4; cursor: not-allowed; transform: none !important;
+        }
+
+        /* Spinner */
+        .spinner { display: none; width: 20px; height: 20px; border: 2.5px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .btn.loading .spinner { display: block; }
+        .btn.loading .btn-label { display: none; }
+
+        /* Status Bar */
+        .status-bar {
+            margin-top: 20px; padding: 14px 18px; border-radius: var(--radius-sm);
+            font-size: 0.88rem; display: none; animation: panel-in 0.3s ease;
+            border: 1px solid;
+        }
+        .status-bar.success {
+            background: rgba(34,197,94,0.08); border-color: rgba(34,197,94,0.2); color: var(--green);
+        }
+        .status-bar.error {
+            background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.2); color: var(--red);
+        }
+        .status-bar.info {
+            background: rgba(99,102,241,0.08); border-color: rgba(99,102,241,0.2); color: #818cf8;
+        }
+
+        /* Stats chips */
+        .stats-row {
+            display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap;
+        }
+        .stat-chip {
+            display: flex; align-items: center; gap: 8px;
+            padding: 8px 16px; border-radius: 100px; font-size: 0.82rem;
+            background: rgba(255,255,255,0.04); border: 1px solid var(--glass-border);
+            color: var(--text-secondary); font-weight: 500;
+        }
+        .stat-chip .val { color: var(--text-primary); font-weight: 700; }
+
+        /* Quiz question cards */
+        .question-card {
+            background: rgba(255,255,255,0.03); border: 1px solid var(--glass-border);
+            border-radius: var(--radius); padding: 24px; margin-bottom: 20px;
+            transition: var(--transition);
+        }
+        .question-card:hover { border-color: rgba(255,255,255,0.12); }
+        .q-header {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 14px;
+        }
+        .q-number {
+            font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+            color: var(--accent-start); letter-spacing: 0.5px;
+        }
+        .q-badge {
+            font-size: 0.72rem; padding: 4px 12px; border-radius: 100px;
+            font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px;
+        }
+        .q-badge.easy { background: rgba(34,197,94,0.12); color: var(--green); }
+        .q-badge.medium { background: rgba(245,158,11,0.12); color: var(--amber); }
+        .q-badge.hard { background: rgba(239,68,68,0.12); color: var(--red); }
+        .q-text {
+            font-size: 1.05rem; line-height: 1.6; margin-bottom: 18px; font-weight: 500;
+        }
+
+        /* Options */
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .option-btn {
+            display: flex; align-items: center; gap: 12px;
+            padding: 14px 18px; border-radius: var(--radius-sm);
+            border: 1px solid var(--glass-border); background: rgba(255,255,255,0.03);
+            color: var(--text-primary); cursor: pointer; font-size: 0.92rem;
+            font-family: 'Inter', sans-serif; transition: var(--transition);
+            text-align: left; width: 100%;
+        }
+        .option-btn:hover:not(.answered) {
+            border-color: var(--accent-start); background: rgba(99,102,241,0.08);
+        }
+        .option-letter {
+            width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+            background: rgba(255,255,255,0.06); font-weight: 700; font-size: 0.8rem;
+            flex-shrink: 0;
+        }
+        .option-btn.correct {
+            border-color: var(--green); background: var(--green-glow);
+        }
+        .option-btn.correct .option-letter { background: var(--green); color: #fff; }
+        .option-btn.wrong {
+            border-color: var(--red); background: var(--red-glow);
+        }
+        .option-btn.wrong .option-letter { background: var(--red); color: #fff; }
+        .option-btn.answered { pointer-events: none; opacity: 0.6; }
+        .option-btn.answered.correct, .option-btn.answered.wrong { opacity: 1; }
+
+        /* Answer feedback */
+        .answer-feedback {
+            display: none; margin-top: 14px; padding: 12px 16px;
+            border-radius: var(--radius-sm); font-size: 0.88rem; font-weight: 500;
+            animation: panel-in 0.3s ease;
+        }
+        .answer-feedback.correct-fb {
+            background: var(--green-glow); border: 1px solid rgba(34,197,94,0.25); color: var(--green);
+        }
+        .answer-feedback.wrong-fb {
+            background: var(--red-glow); border: 1px solid rgba(239,68,68,0.25); color: var(--red);
+        }
+
+        /* Short answer */
+        .short-answer-row {
+            display: flex; gap: 10px;
+        }
+        .short-answer-row .form-input { flex: 1; }
+        .short-answer-row .btn { width: auto; padding: 12px 24px; }
+
+        /* Score summary */
+        .score-card {
+            text-align: center; padding: 40px 32px;
+        }
+        .score-ring {
+            width: 120px; height: 120px; margin: 0 auto 20px; position: relative;
+        }
+        .score-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+        .score-ring circle {
+            fill: none; stroke-width: 8; stroke-linecap: round;
+        }
+        .score-ring .track { stroke: rgba(255,255,255,0.06); }
+        .score-ring .fill { stroke: url(#scoreGrad); transition: stroke-dashoffset 1s ease; }
+        .score-number {
+            position: absolute; inset: 0; display: grid; place-items: center;
+            font-size: 2rem; font-weight: 800;
+        }
+        .score-label { color: var(--text-secondary); font-size: 0.92rem; margin-bottom: 4px; }
+        .score-title { font-size: 1.5rem; font-weight: 700; margin-bottom: 10px; }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .form-row { grid-template-columns: 1fr; }
+            .options-grid { grid-template-columns: 1fr; }
+            .stepper { gap: 6px; }
+            .stepper-btn { padding: 8px 14px; font-size: 0.8rem; }
+            .glass-card { padding: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-orbs">
+    <div class="orb"></div><div class="orb"></div><div class="orb"></div>
+</div>
+
+<div class="app-wrapper">
+
+    <!-- Hero -->
+    <header class="hero">
+        <div class="hero-badge"><span class="dot"></span> Powered by Gemini AI</div>
+        <h1>Peblo Quiz Engine</h1>
+        <p>Ingest educational PDFs, generate adaptive quizzes with AI, and track student performance in real time.</p>
+    </header>
+
+    <!-- Stepper -->
+    <nav class="stepper" id="stepper">
+        <button class="stepper-btn active" onclick="goToStep(0)">
+            <span class="stepper-num">1</span> Ingest PDF
+        </button>
+        <button class="stepper-btn" onclick="goToStep(1)">
+            <span class="stepper-num">2</span> Generate Quiz
+        </button>
+        <button class="stepper-btn" onclick="goToStep(2)">
+            <span class="stepper-num">3</span> Take Quiz
+        </button>
+        <button class="stepper-btn" onclick="goToStep(3)">
+            <span class="stepper-num">4</span> Results
+        </button>
+    </nav>
+
+    <!-- PANEL 0: Ingest -->
+    <section class="panel visible" id="panel-0">
+        <div class="glass-card">
+            <h2>Upload Educational Content</h2>
+            <p class="subtitle">Upload a PDF document and we'll extract the content, chunk it, and store it for quiz generation.</p>
+
+            <form id="ingestForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Grade Level</label>
+                        <input class="form-input" type="number" id="grade" value="1" min="1" max="12" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Subject</label>
+                        <input class="form-input" type="text" id="subject" value="Math" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Topic</label>
+                    <input class="form-input" type="text" id="topic" value="Numbers and Shapes" required>
+                </div>
+                <div class="form-group">
+                    <label>PDF Document</label>
+                    <div class="dropzone" id="dropzone">
+                        <div class="dropzone-icon">&#128196;</div>
+                        <div class="dropzone-text">Drag & drop your PDF here, or <strong>click to browse</strong></div>
+                        <input type="file" id="fileInput" accept=".pdf" required>
+                        <div class="file-name" id="fileName"></div>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" type="submit" id="ingestBtn">
+                    <span class="spinner"></span>
+                    <span class="btn-label">Upload & Process</span>
+                </button>
+            </form>
+
+            <div class="status-bar" id="ingestStatus"></div>
+            <div class="stats-row" id="ingestStats" style="display:none;"></div>
+        </div>
+    </section>
+
+    <!-- PANEL 1: Generate -->
+    <section class="panel" id="panel-1">
+        <div class="glass-card">
+            <h2>Generate Quiz Questions</h2>
+            <p class="subtitle">Our AI will analyze the ingested content and generate adaptive quiz questions using Gemini LLM.</p>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Topic</label>
+                    <input class="form-input" type="text" id="genTopic" value="Numbers and Shapes" readonly>
+                </div>
+                <div class="form-group">
+                    <label>Number of Questions</label>
+                    <input class="form-input" type="number" id="numQuestions" value="3" min="1" max="10">
+                </div>
+            </div>
+
+            <button class="btn btn-primary" id="generateBtn" onclick="generateQuiz()">
+                <span class="spinner"></span>
+                <span class="btn-label">Generate with AI</span>
+            </button>
+
+            <div class="status-bar" id="genStatus"></div>
+            <div class="stats-row" id="genStats" style="display:none;"></div>
+        </div>
+    </section>
+
+    <!-- PANEL 2: Quiz -->
+    <section class="panel" id="panel-2">
+        <div class="glass-card">
+            <h2>Answer the Questions</h2>
+            <p class="subtitle">Select the correct answer for each question. Your responses will be scored with adaptive difficulty.</p>
+            <div id="quizContainer"></div>
+            <button class="btn btn-primary" id="finishBtn" style="display:none; margin-top:24px;" onclick="showResults()">
+                <span class="btn-label">View My Results</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- PANEL 3: Results -->
+    <section class="panel" id="panel-3">
+        <div class="glass-card score-card" id="scoreCard">
+            <svg width="0" height="0"><defs><linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs></svg>
+        </div>
+    </section>
+
+</div>
+
+<script>
+const API = "http://127.0.0.1:8001";
+let currentStep = 0;
+let currentTopic = "";
+let quizQuestions = [];
+let answeredCount = 0;
+let correctCount = 0;
+let totalQuestions = 0;
+
+/* ───── Navigation ───── */
+function goToStep(idx) {
+    currentStep = idx;
+    document.querySelectorAll('.panel').forEach((p, i) => {
+        p.classList.toggle('visible', i === idx);
+    });
+    document.querySelectorAll('.stepper-btn').forEach((b, i) => {
+        b.classList.remove('active');
+        if (i === idx) b.classList.add('active');
+    });
+}
+
+function markStepDone(idx) {
+    document.querySelectorAll('.stepper-btn')[idx].classList.add('done');
+}
+
+function advanceStep() {
+    markStepDone(currentStep);
+    goToStep(currentStep + 1);
+}
+
+/* ───── Status helpers ───── */
+function showStatus(id, type, msg) {
+    const el = document.getElementById(id);
+    el.className = 'status-bar ' + type;
+    el.textContent = msg;
+    el.style.display = 'block';
+}
+
+function setLoading(btn, loading) {
+    btn.classList.toggle('loading', loading);
+    btn.disabled = loading;
+}
+
+/* ───── File drop zone ───── */
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileNameEl = document.getElementById('fileName');
+
+fileInput.addEventListener('change', () => {
+    if (fileInput.files.length) {
+        fileNameEl.textContent = fileInput.files[0].name;
+        fileNameEl.style.display = 'block';
+    }
+});
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+    e.preventDefault(); dropzone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) {
+        fileInput.files = e.dataTransfer.files;
+        fileNameEl.textContent = e.dataTransfer.files[0].name;
+        fileNameEl.style.display = 'block';
+    }
+});
+
+/* ───── Step 1: Ingest ───── */
+document.getElementById('ingestForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = document.getElementById('ingestBtn');
+    setLoading(btn, true);
+    document.getElementById('ingestStats').style.display = 'none';
+
+    currentTopic = document.getElementById('topic').value;
+    document.getElementById('genTopic').value = currentTopic;
+
+    const fd = new FormData();
+    fd.append('grade', document.getElementById('grade').value);
+    fd.append('subject', document.getElementById('subject').value);
+    fd.append('topic', currentTopic);
+    fd.append('file', fileInput.files[0]);
+
+    try {
+        const res = await fetch(API + '/ingest', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (res.ok) {
+            showStatus('ingestStatus', 'success', 'PDF processed successfully!');
+            const stats = document.getElementById('ingestStats');
+            stats.innerHTML = `
+                <div class="stat-chip">Doc ID <span class="val">${data.document_id}</span></div>
+                <div class="stat-chip">Chunks <span class="val">${data.chunks_created}</span></div>
+            `;
+            stats.style.display = 'flex';
+            setTimeout(() => advanceStep(), 1200);
+        } else {
+            showStatus('ingestStatus', 'error', 'Error: ' + (data.detail || JSON.stringify(data)));
+        }
+    } catch (err) {
+        showStatus('ingestStatus', 'error', 'Network error: ' + err.message);
+    }
+    setLoading(btn, false);
+});
+
+/* ───── Step 2: Generate ───── */
+async function generateQuiz() {
+    const btn = document.getElementById('generateBtn');
+    setLoading(btn, true);
+    document.getElementById('genStats').style.display = 'none';
+
+    const numQ = parseInt(document.getElementById('numQuestions').value) || 3;
+
+    try {
+        const res = await fetch(API + '/generate-quiz', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ topic: currentTopic || document.getElementById('genTopic').value, num_questions: numQ })
+        });
+        const data = await res.json();
+        if (res.ok && data.length > 0) {
+            quizQuestions = data;
+            totalQuestions = data.length;
+            answeredCount = 0;
+            correctCount = 0;
+            showStatus('genStatus', 'success', totalQuestions + ' questions generated!');
+            const stats = document.getElementById('genStats');
+            const types = {};
+            data.forEach(q => { types[q.type] = (types[q.type] || 0) + 1; });
+            stats.innerHTML = Object.entries(types).map(([t, c]) => `<div class="stat-chip">${t} <span class="val">${c}</span></div>`).join('');
+            stats.style.display = 'flex';
+            renderQuiz(data);
+            setTimeout(() => advanceStep(), 1200);
+        } else {
+            showStatus('genStatus', 'error', 'Error: ' + (data.detail || JSON.stringify(data)));
+        }
+    } catch (err) {
+        showStatus('genStatus', 'error', 'Network error: ' + err.message);
+    }
+    setLoading(btn, false);
+}
+
+/* ───── Step 3: Render Quiz ───── */
+function renderQuiz(questions) {
+    const container = document.getElementById('quizContainer');
+    container.innerHTML = '';
+
+    questions.forEach((q, idx) => {
+        const card = document.createElement('div');
+        card.className = 'question-card';
+        card.id = 'qcard-' + q.id;
+
+        const diffClass = q.difficulty || 'easy';
+        let optionsHTML = '';
+
+        if (q.type === 'MCQ' && q.options) {
+            const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+            optionsHTML = '<div class="options-grid">' +
+                q.options.map((opt, oi) =>
+                    `<button class="option-btn" data-qid="${q.id}" data-answer="${opt.replace(/"/g, '&quot;')}" onclick="submitAnswer(this)">
+                        <span class="option-letter">${letters[oi] || ''}</span>
+                        <span>${opt}</span>
+                    </button>`
+                ).join('') + '</div>';
+        } else if (q.type === 'True / False') {
+            optionsHTML = '<div class="options-grid">' +
+                ['True', 'False'].map(v =>
+                    `<button class="option-btn" data-qid="${q.id}" data-answer="${v}" onclick="submitAnswer(this)">
+                        <span class="option-letter">${v[0]}</span><span>${v}</span>
+                    </button>`
+                ).join('') + '</div>';
+        } else {
+            optionsHTML = `<div class="short-answer-row">
+                <input class="form-input" type="text" id="sa-${q.id}" placeholder="Type your answer...">
+                <button class="btn btn-primary" onclick="submitShortAnswer('${q.id}')">
+                    <span class="btn-label">Submit</span>
+                </button>
+            </div>`;
+        }
+
+        card.innerHTML = `
+            <div class="q-header">
+                <span class="q-number">Question ${idx + 1}</span>
+                <span class="q-badge ${diffClass}">${diffClass}</span>
+            </div>
+            <div class="q-text">${q.question}</div>
+            ${optionsHTML}
+            <div class="answer-feedback" id="fb-${q.id}"></div>
+        `;
+        container.appendChild(card);
+    });
+}
+
+/* ───── Submit Answer ───── */
+async function submitAnswer(btnEl) {
+    const qid = btnEl.dataset.qid;
+    const answer = btnEl.dataset.answer;
+
+    // Disable all options for this question
+    document.querySelectorAll(`[data-qid="${qid}"]`).forEach(b => b.classList.add('answered'));
+
+    try {
+        const res = await fetch(API + '/submit-answer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ student_id: 'DEMO_USER', question_id: qid, selected_answer: answer })
+        });
+        const data = await res.json();
+        const fb = document.getElementById('fb-' + qid);
+
+        if (data.is_correct) {
+            btnEl.classList.add('correct');
+            fb.className = 'answer-feedback correct-fb';
+            fb.textContent = 'Correct! New difficulty: ' + data.new_difficulty;
+            correctCount++;
+        } else {
+            btnEl.classList.add('wrong');
+            // Highlight correct option
+            document.querySelectorAll(`[data-qid="${qid}"]`).forEach(b => {
+                if (b.dataset.answer === data.correct_answer_was) b.classList.add('correct');
+            });
+            fb.className = 'answer-feedback wrong-fb';
+            fb.textContent = 'Incorrect. Correct answer: ' + data.correct_answer_was + ' | New difficulty: ' + data.new_difficulty;
+        }
+        fb.style.display = 'block';
+        answeredCount++;
+        checkQuizComplete();
+    } catch (err) {
+        const fb = document.getElementById('fb-' + qid);
+        fb.className = 'answer-feedback wrong-fb';
+        fb.textContent = 'Error: ' + err.message;
+        fb.style.display = 'block';
+    }
+}
+
+async function submitShortAnswer(qid) {
+    const input = document.getElementById('sa-' + qid);
+    const answer = input.value.trim();
+    if (!answer) return;
+    input.disabled = true;
+
+    try {
+        const res = await fetch(API + '/submit-answer', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ student_id: 'DEMO_USER', question_id: qid, selected_answer: answer })
+        });
+        const data = await res.json();
+        const fb = document.getElementById('fb-' + qid);
+
+        if (data.is_correct) {
+            fb.className = 'answer-feedback correct-fb';
+            fb.textContent = 'Correct! New difficulty: ' + data.new_difficulty;
+            correctCount++;
+        } else {
+            fb.className = 'answer-feedback wrong-fb';
+            fb.textContent = 'Incorrect. Correct answer: ' + data.correct_answer_was + ' | New difficulty: ' + data.new_difficulty;
+        }
+        fb.style.display = 'block';
+        answeredCount++;
+        checkQuizComplete();
+    } catch (err) {
+        const fb = document.getElementById('fb-' + qid);
+        fb.className = 'answer-feedback wrong-fb';
+        fb.textContent = 'Error: ' + err.message;
+        fb.style.display = 'block';
+    }
+}
+
+function checkQuizComplete() {
+    if (answeredCount >= totalQuestions) {
+        document.getElementById('finishBtn').style.display = 'block';
+    }
+}
+
+/* ───── Step 4: Results ───── */
+function showResults() {
+    advanceStep();
+    const pct = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
+    const circumference = 2 * Math.PI * 48;
+    const offset = circumference - (pct / 100) * circumference;
+
+    let emoji = pct >= 80 ? '&#127942;' : pct >= 50 ? '&#128170;' : '&#128218;';
+    let label = pct >= 80 ? 'Excellent Work!' : pct >= 50 ? 'Good Effort!' : 'Keep Practicing!';
+
+    document.getElementById('scoreCard').innerHTML = `
+        <svg width="0" height="0"><defs><linearGradient id="scoreGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#6366f1"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs></svg>
+        <div class="score-ring">
+            <svg viewBox="0 0 108 108">
+                <circle class="track" cx="54" cy="54" r="48"/>
+                <circle class="fill" cx="54" cy="54" r="48"
+                    stroke-dasharray="${circumference}"
+                    stroke-dashoffset="${offset}"/>
+            </svg>
+            <div class="score-number">${pct}%</div>
+        </div>
+        <div class="score-label">Your Score</div>
+        <div class="score-title">${emoji} ${label}</div>
+        <div class="stats-row" style="justify-content:center; margin-top:18px;">
+            <div class="stat-chip">Correct <span class="val">${correctCount}</span></div>
+            <div class="stat-chip">Total <span class="val">${totalQuestions}</span></div>
+            <div class="stat-chip">Topic <span class="val">${currentTopic}</span></div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:28px; max-width:280px; margin-left:auto; margin-right:auto;" onclick="location.reload()">
+            <span class="btn-label">Start New Quiz</span>
+        </button>
+    `;
+}
+</script>
+
+</body>
+</html>
